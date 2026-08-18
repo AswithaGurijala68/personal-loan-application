@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply bg-slate-50; }
+  body { @apply bg-slate-50 text-slate-900 font-body antialiased; }
+  h1, h2, h3, h4 { @apply font-display; }
+  * { @apply border-slate-200; }
+  button, input, select, textarea { font: inherit; }
+  ::selection { background: rgba(200,155,60,.22); }
+}
+
+@layer components {
+  .app-shell { background: linear-gradient(180deg, #f8fafc 0%, #f3f6fa 100%); }
+  .soft-grid {
+    background-image: linear-gradient(rgba(15,23,42,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .glass { background: rgba(255,255,255,.78); backdrop-filter: blur(16px); }
+  .number { font-variant-numeric: tabular-nums; }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .stamp { transform: rotate(-6deg); }
+}

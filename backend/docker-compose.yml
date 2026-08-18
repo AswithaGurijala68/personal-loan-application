@@ -1,0 +1,15 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ezfinanz-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: ezfinanz
+    ports:
+      - "3306:3306"
+    volumes:
+      - ezfinanz_mysqldata:/var/lib/mysql
+
+volumes:
+  ezfinanz_mysqldata:
