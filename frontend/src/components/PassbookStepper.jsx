@@ -18,12 +18,12 @@ export default function PassbookStepper({ currentStage }) {
       <div className="bg-slate-950 rounded-2xl p-5 sm:p-6 text-white shadow-xl shadow-slate-900/10">
         <div className="flex items-start justify-between gap-3 mb-5">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-amber-400 font-bold">Loan application</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-blue-400 font-bold">Loan application</p>
             <p className="font-mono text-xs text-white/40 mt-1">EZF-{new Date().getFullYear()}-DRAFT</p>
           </div>
           <div className="text-right"><p className="text-xl font-bold">{progress}%</p><p className="text-[10px] text-white/40">complete</p></div>
         </div>
-        <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mb-7"><div className="h-full bg-amber-400 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+        <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mb-7"><div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }} /></div>
 
         <ol className="relative">
           {STEPS.map((step, i) => {
@@ -31,12 +31,12 @@ export default function PassbookStepper({ currentStage }) {
             const active = i === currentIndex;
             return (
               <li key={step.key} className="relative pl-10 pb-5 last:pb-0">
-                {i < STEPS.length - 1 && <span className={`absolute left-[13px] top-7 w-px h-[calc(100%-12px)] ${done ? 'bg-amber-400' : 'bg-white/10'}`} />}
-                <span className={`absolute left-0 top-0 w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold border ${active ? 'bg-amber-400 border-amber-400 text-slate-950 shadow-[0_0_0_5px_rgba(251,191,36,.08)]' : done ? 'bg-transparent border-amber-400 text-amber-400' : 'bg-white/5 border-white/15 text-white/35'}`}>
+                {i < STEPS.length - 1 && <span className={`absolute left-[13px] top-7 w-px h-[calc(100%-12px)] ${done ? 'bg-blue-500' : 'bg-white/10'}`} />}
+                <span className={`absolute left-0 top-0 w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold border ${active ? 'bg-blue-600 border-blue-500 text-white shadow-[0_0_0_4px_rgba(37,99,235,.2)]' : done ? 'bg-blue-950/60 border-blue-500 text-blue-400' : 'bg-white/5 border-white/15 text-white/35'}`}>
                   {done ? '✓' : i + 1}
                 </span>
-                <p className={`text-sm font-semibold leading-7 ${active ? 'text-white' : done ? 'text-white/70' : 'text-white/35'}`}>{step.label}</p>
-                {active && <p className="text-[11px] text-amber-400/80 -mt-1">Current step</p>}
+                <p className={`text-sm font-semibold leading-7 ${active ? 'text-white' : done ? 'text-white/80' : 'text-white/35'}`}>{step.label}</p>
+                {active && <p className="text-[11px] text-blue-300 -mt-1">Current step</p>}
               </li>
             );
           })}

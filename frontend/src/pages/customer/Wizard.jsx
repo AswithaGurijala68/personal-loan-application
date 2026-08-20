@@ -48,7 +48,30 @@ export default function Wizard() {
   const step = computeStep(user, appData);
   const stageForStepper = step === 'status' ? (appData?.application?.stage || 'review') : step;
 
-  const applicant = appData?.kyc?.full_name || user?.email || user?.phone || 'Applicant';
+  // Helper to format a clean user display name without showing raw email addresses
+  const getDisplayName = () => {
+    if (appData?.kyc?.full_name?.trim()) {
+      return appData.kyc.full_name.trim().split(/\s+/)[0];
+    }
+    if (user?.name?.trim()) {
+      return user.name.trim().split(/\s+/)[0];
+    }
+    if (user?.email && user.email.includes('@')) {
+      const username = user.email.split('@')[0];
+      const cleaned = username
+        .replace(/[0-9]/g, '')
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join(' ');
+      if (cleaned.trim()) {
+        return cleaned.split(' ')[0];
+      }
+    }
+    return 'Applicant';
+  };
+
+  const displayName = getDisplayName();
   const applicationStatus = appData?.application?.status || 'in_progress';
 
   return (
@@ -57,7 +80,7 @@ export default function Wizard() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <p className="text-[11px] uppercase tracking-[0.18em] font-bold text-amber-600 mb-1.5">Personal loan application</p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-950">Welcome, {applicant.split(' ')[0]}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-950">Welcome, {displayName}</h1>
             <p className="text-sm text-slate-500 mt-1">Complete the guided application below. Your information is saved securely at each stage.</p>
           </div>
           <div className="flex items-center gap-3">

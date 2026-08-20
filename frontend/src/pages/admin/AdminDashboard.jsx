@@ -32,7 +32,7 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
-        <div><p className="text-[11px] uppercase tracking-[0.18em] font-bold text-amber-600 mb-1.5">Operations console</p><h1 className="text-3xl font-bold text-slate-950">Loan applications</h1><p className="text-sm text-slate-500 mt-1">Review, verify and manage customer applications.</p></div>
+        <div><p className="text-[11px] uppercase tracking-[0.18em] font-bold text-blue-700 mb-1.5">Operations console</p><h1 className="text-3xl font-bold text-slate-950">Loan applications</h1><p className="text-sm text-slate-500 mt-1">Review, verify and manage customer applications.</p></div>
         <div className="flex items-center gap-2 text-xs text-slate-400"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Live application queue</div>
       </div>
 
@@ -47,8 +47,8 @@ export default function AdminDashboard() {
         <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
           <div><h2 className="font-bold text-slate-950">Application queue</h2><p className="text-xs text-slate-400 mt-0.5">Most recently updated first</p></div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search applicant…" className="w-full sm:w-56 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-4 focus:ring-amber-100 focus:border-amber-400" />
-            <select value={filter} onChange={e => setFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-4 focus:ring-amber-100"><option value="all">All statuses</option><option value="waiting_review">Pending review</option><option value="approved">Approved</option><option value="disbursed">Disbursed</option><option value="rejected">Rejected</option></select>
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search applicant…" className="w-full sm:w-56 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-600" />
+            <select value={filter} onChange={e => setFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-100"><option value="all">All statuses</option><option value="waiting_review">Pending review</option><option value="approved">Approved</option><option value="disbursed">Disbursed</option><option value="rejected">Rejected</option></select>
           </div>
         </div>
 

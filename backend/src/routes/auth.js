@@ -107,24 +107,128 @@ router.post('/phone/start', async (req, res, next) => {
 
 router.post('/phone/verify', async (req, res, next) => {
   try {
-    const { phone, code } = req.body;
-    const user = await db.prepare('SELECT * FROM users WHERE phone = ?').get(phone);
-    if (!user) return res.status(404).json({ error: 'No account found for this phone number.' });
+    const { phone, code, email } = req.body;
 
-    const otp = await db.prepare(
-      'SELECT * FROM otps WHERE user_id = ? AND channel = ? AND consumed = 0 ORDER BY created_at DESC LIMIT 1'
-    ).get(user.id, 'phone');
+    // Clean the phone number
+    const cleanPhone = (phone || '').replace(/\D/g, '');
 
-    if (!otp || otp.code !== code) return res.status(400).json({ error: 'Incorrect OTP.' });
-    if (isExpired(otp.expires_at)) return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    // Clean the email
+    const cleanEmail = (email || '').trim().toLowerCase();
 
-    await db.prepare('UPDATE otps SET consumed = 1 WHERE id = ?').run(otp.id);
-    await db.prepare('UPDATE users SET phone_verified = 1 WHERE id = ?').run(user.id);
+    // Validate phone
+    if (!cleanPhone) {
+      return res.status(400).json({
+        error: 'Phone number is required.'
+      });
+    }
 
-    const updated = await db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      return res.status(400).json({
+        error: 'Please provide a valid 10-digit Indian mobile number.'
+      });
+    }
+
+    // Validate email
+    if (!cleanEmail) {
+      return res.status(400).json({
+        error: 'Email address is required for phone signup.'
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({
+        error: 'Please provide a valid email address.'
+      });
+    }
+
+    // Find the user using phone number
+    const user = await db
+      .prepare('SELECT * FROM users WHERE phone = ?')
+      .get(cleanPhone);
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'No account found for this phone number.'
+      });
+    }
+
+    // Check whether this email is already used by another user
+    const emailOwner = await db
+      .prepare(
+        'SELECT id FROM users WHERE LOWER(email) = ? AND id != ?'
+      )
+      .get(cleanEmail, user.id);
+
+    if (emailOwner) {
+      return res.status(409).json({
+        error: 'This email is already linked to another account.'
+      });
+    }
+
+    // Find latest unused phone OTP
+    const otp = await db
+      .prepare(
+        `SELECT * FROM otps
+         WHERE user_id = ?
+         AND channel = ?
+         AND consumed = 0
+         ORDER BY created_at DESC
+         LIMIT 1`
+      )
+      .get(user.id, 'phone');
+
+    // Validate OTP
+    if (!otp || otp.code !== code) {
+      return res.status(400).json({
+        error: 'Incorrect OTP.'
+      });
+    }
+
+    // Check OTP expiry
+    if (isExpired(otp.expires_at)) {
+      return res.status(400).json({
+        error: 'OTP has expired. Please request a new one.'
+      });
+    }
+
+    // Mark OTP as consumed
+    await db
+      .prepare('UPDATE otps SET consumed = 1 WHERE id = ?')
+      .run(otp.id);
+
+    /*
+     * Phone is now verified.
+     *
+     * Email is saved here, but we DO NOT mark it
+     * as verified. The user must verify the email
+     * separately in the Email & Phone Verification step.
+     */
+    await db
+      .prepare(
+        `UPDATE users
+         SET phone_verified = 1,
+             email = ?,
+             email_verified = 0
+         WHERE id = ?`
+      )
+      .run(cleanEmail, user.id);
+
+    // Get updated user
+    const updated = await db
+      .prepare('SELECT * FROM users WHERE id = ?')
+      .get(user.id);
+
+    // Create JWT token
     const token = signToken(updated);
-    res.json({ token, user: publicUser(updated) });
-  } catch (e) { next(e); }
+
+    res.json({
+      token,
+      user: publicUser(updated)
+    });
+
+  } catch (e) {
+    next(e);
+  }
 });
 
 // --- OAuth (mock Google login) ---
