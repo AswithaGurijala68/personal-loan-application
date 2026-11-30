@@ -1,37 +1,51 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import HomePage from './pages/HomePage';
 import Login from './pages/Login';
 import Wizard from './pages/customer/Wizard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminApplicationDetail from './pages/admin/AdminApplicationDetail';
-
-function Home() {
-  const { user } = useAuth();
-  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
-  return <Wizard />;
-}
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          {/* Public Home / Landing page */}
           <Route
             path="/"
             element={
+              <Layout>
+                <HomePage />
+              </Layout>
+            }
+          />
+
+          {/* Authentication */}
+          <Route path="/login" element={<Login />} />
+
+          {/* Customer Loan Application Wizard */}
+          <Route
+            path="/apply"
+            element={
               <ProtectedRoute>
-                <Layout><Home /></Layout>
+                <Layout>
+                  <Wizard />
+                </Layout>
               </ProtectedRoute>
             }
           />
+
+          {/* Admin Routes */}
           <Route
             path="/admin"
             element={
               <ProtectedRoute role="admin">
-                <Layout><AdminDashboard /></Layout>
+                <Layout>
+                  <AdminDashboard />
+                </Layout>
               </ProtectedRoute>
             }
           />
@@ -39,10 +53,14 @@ export default function App() {
             path="/admin/applications/:id"
             element={
               <ProtectedRoute role="admin">
-                <Layout><AdminApplicationDetail /></Layout>
+                <Layout>
+                  <AdminApplicationDetail />
+                </Layout>
               </ProtectedRoute>
             }
           />
+
+          {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

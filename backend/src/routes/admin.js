@@ -2,7 +2,7 @@ import { Router } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { db } from '../db/index.js';
+import { pool } from '../db/index.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +14,7 @@ router.use(requireAuth, requireRole('admin'));
 // --- Dashboard: list all applications ---
 router.get('/applications', async (req, res, next) => {
   try {
-    const rows = await db.prepare(`
+    const [rows] = await pool.execute(`
       SELECT a.id, a.stage, a.status, a.created_at, a.updated_at,
              u.email, u.phone,
              k.full_name,
@@ -28,7 +28,7 @@ router.get('/applications', async (req, res, next) => {
       LEFT JOIN emi_selections emi ON emi.application_id = a.id
       LEFT JOIN selfies s ON s.application_id = a.id
       ORDER BY a.updated_at DESC
-    `).all();
+    `);
 
     res.json({
       applications: rows.map(r => ({
@@ -52,18 +52,34 @@ router.get('/applications', async (req, res, next) => {
 router.get('/applications/:id', async (req, res, next) => {
   try {
     const appId = req.params.id;
-    const application = await db.prepare(`
+    const [appRows] = await pool.execute(`
       SELECT a.*, u.email, u.phone, u.email_verified, u.phone_verified, u.oauth_provider
       FROM applications a JOIN users u ON u.id = a.user_id WHERE a.id = ?
-    `).get(appId);
+    `, [appId]);
+    const application = appRows[0];
     if (!application) return res.status(404).json({ error: 'Application not found.' });
 
-    const kyc = await db.prepare('SELECT * FROM kyc_details WHERE application_id = ?').get(appId);
-    const eligibility = await db.prepare('SELECT * FROM eligibility_details WHERE application_id = ?').get(appId);
-    const emi = await db.prepare('SELECT * FROM emi_selections WHERE application_id = ?').get(appId);
-    const bank = await db.prepare('SELECT * FROM bank_accounts WHERE application_id = ?').get(appId);
-    const declaration = await db.prepare('SELECT * FROM declarations WHERE application_id = ?').get(appId);
-    const selfie = await db.prepare('SELECT * FROM selfies WHERE application_id = ?').get(appId);
+    const [
+      [kycRows],
+      [eligibilityRows],
+      [emiRows],
+      [bankRows],
+      [declarationRows],
+      [selfieRows],
+    ] = await Promise.all([
+      pool.execute('SELECT * FROM kyc_details WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM eligibility_details WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM emi_selections WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM bank_accounts WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM declarations WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM selfies WHERE application_id = ?', [appId]),
+    ]);
+    const kyc = kycRows[0];
+    const eligibility = eligibilityRows[0];
+    const emi = emiRows[0];
+    const bank = bankRows[0];
+    const declaration = declarationRows[0];
+    const selfie = selfieRows[0];
 
     res.json({
       application,
@@ -80,7 +96,8 @@ router.get('/applications/:id', async (req, res, next) => {
 // --- Serve the selfie image for admin review ---
 router.get('/applications/:id/selfie-image', async (req, res, next) => {
   try {
-    const selfie = await db.prepare('SELECT * FROM selfies WHERE application_id = ?').get(req.params.id);
+    const [rows] = await pool.execute('SELECT * FROM selfies WHERE application_id = ?', [req.params.id]);
+    const selfie = rows[0];
     if (!selfie) return res.status(404).json({ error: 'No selfie on file.' });
     const filePath = path.join(uploadsDir, selfie.file_path);
     if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Selfie file missing.' });
@@ -92,12 +109,15 @@ router.get('/applications/:id/selfie-image', async (req, res, next) => {
 router.post('/applications/:id/selfie/approve', async (req, res, next) => {
   try {
     const appId = req.params.id;
-    const selfie = await db.prepare('SELECT * FROM selfies WHERE application_id = ?').get(appId);
+    const [rows] = await pool.execute('SELECT * FROM selfies WHERE application_id = ?', [appId]);
+    const selfie = rows[0];
     if (!selfie) return res.status(404).json({ error: 'No selfie submitted yet.' });
 
-    await db.prepare("UPDATE selfies SET review_status='approved', review_reason=NULL, reviewed_by=?, reviewed_at=NOW() WHERE application_id=?")
-      .run(req.user.id, appId);
-    await db.prepare("UPDATE applications SET status='approved', updated_at=NOW() WHERE id=?").run(appId);
+    await pool.execute(
+      "UPDATE selfies SET review_status='approved', review_reason=NULL, reviewed_by=?, reviewed_at=NOW() WHERE application_id=?",
+      [req.user.id, appId]
+    );
+    await pool.execute("UPDATE applications SET status='approved', updated_at=NOW() WHERE id=?", [appId]);
 
     res.json({ message: 'Selfie approved. Application marked as approved.' });
   } catch (e) { next(e); }
@@ -108,12 +128,15 @@ router.post('/applications/:id/selfie/reject', async (req, res, next) => {
   try {
     const appId = req.params.id;
     const { reason } = req.body;
-    const selfie = await db.prepare('SELECT * FROM selfies WHERE application_id = ?').get(appId);
+    const [rows] = await pool.execute('SELECT * FROM selfies WHERE application_id = ?', [appId]);
+    const selfie = rows[0];
     if (!selfie) return res.status(404).json({ error: 'No selfie submitted yet.' });
 
-    await db.prepare("UPDATE selfies SET review_status='rejected', review_reason=?, reviewed_by=?, reviewed_at=NOW() WHERE application_id=?")
-      .run(reason || null, req.user.id, appId);
-    await db.prepare("UPDATE applications SET status='rejected', stage='selfie', updated_at=NOW() WHERE id=?").run(appId);
+    await pool.execute(
+      "UPDATE selfies SET review_status='rejected', review_reason=?, reviewed_by=?, reviewed_at=NOW() WHERE application_id=?",
+      [reason || null, req.user.id, appId]
+    );
+    await pool.execute("UPDATE applications SET status='rejected', stage='selfie', updated_at=NOW() WHERE id=?", [appId]);
 
     res.json({ message: 'Selfie rejected. Customer will need to resubmit.' });
   } catch (e) { next(e); }
@@ -123,13 +146,14 @@ router.post('/applications/:id/selfie/reject', async (req, res, next) => {
 router.post('/applications/:id/disburse', async (req, res, next) => {
   try {
     const appId = req.params.id;
-    const application = await db.prepare('SELECT * FROM applications WHERE id = ?').get(appId);
+    const [rows] = await pool.execute('SELECT * FROM applications WHERE id = ?', [appId]);
+    const application = rows[0];
     if (!application) return res.status(404).json({ error: 'Application not found.' });
     if (application.status !== 'approved') {
       return res.status(400).json({ error: 'Only approved applications can be disbursed.' });
     }
 
-    await db.prepare("UPDATE applications SET status='disbursed', stage='disbursed', updated_at=NOW() WHERE id=?").run(appId);
+    await pool.execute("UPDATE applications SET status='disbursed', stage='disbursed', updated_at=NOW() WHERE id=?", [appId]);
     res.json({ message: 'Loan marked as disbursed.' });
   } catch (e) { next(e); }
 });

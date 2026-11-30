@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../utils/helpers.js';
-import { db } from '../db/index.js';
+import { pool } from '../db/index.js';
 
 export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -11,7 +11,8 @@ export async function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = await db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
+    const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [payload.sub]);
+    const user = rows[0];
     if (!user) return res.status(401).json({ error: 'User not found.' });
     req.user = user;
     next();

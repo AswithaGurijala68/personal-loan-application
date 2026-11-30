@@ -1,17 +1,19 @@
 import bcrypt from 'bcryptjs';
-import { db, pool, initDb } from './index.js';
+import { pool, initDb } from './index.js';
 import { newId } from '../utils/helpers.js';
 
 async function upsertAdmin(email, password) {
-  const existing = await db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (existing) {
+  const [rows] = await pool.execute('SELECT id FROM users WHERE email = ?', [email]);
+  if (rows.length > 0) {
     console.log(`Admin already exists: ${email}`);
     return;
   }
   const id = newId();
   const hash = bcrypt.hashSync(password, 10);
-  await db.prepare('INSERT INTO users (id, role, email, password_hash, email_verified, phone_verified) VALUES (?, ?, ?, ?, 1, 1)')
-    .run(id, 'admin', email, hash);
+  await pool.execute(
+    'INSERT INTO users (id, role, email, password_hash, email_verified, phone_verified) VALUES (?, ?, ?, ?, 1, 1)',
+    [id, 'admin', email, hash]
+  );
   console.log(`Created admin: ${email} / ${password}`);
 }
 

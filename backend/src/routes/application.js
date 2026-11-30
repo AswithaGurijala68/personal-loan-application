@@ -3,7 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { db } from '../db/index.js';
+import { pool } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { newId } from '../utils/helpers.js';
 import { computeFullLoanTerms, evaluateEligibility, getInterestRateForTenure } from '../utils/loanCalc.js';
@@ -25,11 +25,15 @@ const router = Router();
 router.use(requireAuth);
 
 async function getApp(userId) {
-  return db.prepare('SELECT * FROM applications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId);
+  const [rows] = await pool.execute(
+    'SELECT * FROM applications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+    [userId]
+  );
+  return rows[0];
 }
 
 async function touchApp(id, stage) {
-  await db.prepare("UPDATE applications SET stage = ?, updated_at = NOW() WHERE id = ?").run(stage, id);
+  await pool.execute('UPDATE applications SET stage = ?, updated_at = NOW() WHERE id = ?', [stage, id]);
 }
 
 async function requireApp(req, res, next) {
@@ -52,12 +56,27 @@ function requireVerified(req, res, next) {
 router.get('/', requireApp, async (req, res, next) => {
   try {
     const appId = req.application.id;
-    const kyc = await db.prepare('SELECT * FROM kyc_details WHERE application_id = ?').get(appId);
-    const eligibility = await db.prepare('SELECT * FROM eligibility_details WHERE application_id = ?').get(appId);
-    const emi = await db.prepare('SELECT * FROM emi_selections WHERE application_id = ?').get(appId);
-    const bank = await db.prepare('SELECT * FROM bank_accounts WHERE application_id = ?').get(appId);
-    const declaration = await db.prepare('SELECT * FROM declarations WHERE application_id = ?').get(appId);
-    const selfie = await db.prepare('SELECT * FROM selfies WHERE application_id = ?').get(appId);
+    const [
+      [kycRows],
+      [eligibilityRows],
+      [emiRows],
+      [bankRows],
+      [declarationRows],
+      [selfieRows],
+    ] = await Promise.all([
+      pool.execute('SELECT * FROM kyc_details WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM eligibility_details WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM emi_selections WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM bank_accounts WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM declarations WHERE application_id = ?', [appId]),
+      pool.execute('SELECT * FROM selfies WHERE application_id = ?', [appId]),
+    ]);
+    const kyc = kycRows[0];
+    const eligibility = eligibilityRows[0];
+    const emi = emiRows[0];
+    const bank = bankRows[0];
+    const declaration = declarationRows[0];
+    const selfie = selfieRows[0];
 
     res.json({
       application: req.application,
@@ -149,15 +168,17 @@ router.post('/kyc', requireApp, requireVerified, async (req, res, next) => {
     }
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM kyc_details WHERE application_id = ?').get(appId);
-    if (existing) {
-      await db.prepare(
-        'UPDATE kyc_details SET full_name=?, dob=?, gender=?, address=?, id_type=?, id_number=? WHERE application_id=?'
-      ).run(cleanName, dob, gender, cleanAddress, idType, cleanIdNumber, appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM kyc_details WHERE application_id = ?', [appId]);
+    if (existingRows.length > 0) {
+      await pool.execute(
+        'UPDATE kyc_details SET full_name=?, dob=?, gender=?, address=?, id_type=?, id_number=? WHERE application_id=?',
+        [cleanName, dob, gender, cleanAddress, idType, cleanIdNumber, appId]
+      );
     } else {
-      await db.prepare(
-        'INSERT INTO kyc_details (application_id, full_name, dob, gender, address, id_type, id_number) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).run(appId, cleanName, dob, gender, cleanAddress, idType, cleanIdNumber);
+      await pool.execute(
+        'INSERT INTO kyc_details (application_id, full_name, dob, gender, address, id_type, id_number) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [appId, cleanName, dob, gender, cleanAddress, idType, cleanIdNumber]
+      );
     }
     await touchApp(appId, 'eligibility');
     res.json({ message: 'KYC details saved successfully.' });
@@ -199,22 +220,24 @@ router.post('/eligibility', requireApp, async (req, res, next) => {
     });
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM eligibility_details WHERE application_id = ?').get(appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM eligibility_details WHERE application_id = ?', [appId]);
     const reasonsJson = JSON.stringify(evalResult.reasons);
 
-    if (existing) {
-      await db.prepare(
+    if (existingRows.length > 0) {
+      await pool.execute(
         `UPDATE eligibility_details SET annual_income=?, requested_amount=?, credit_score=?, existing_debts=?,
-         employer_name=?, designation=?, dti_ratio=?, result=?, max_eligible_amount=?, reasons=? WHERE application_id=?`
-      ).run(evalResult.annualIncome, amountNum, scoreNum, debtsNum, employerName?.trim() || null, designation?.trim() || null,
-        evalResult.dtiRatio, evalResult.result, evalResult.maxEligibleAmount, reasonsJson, appId);
+         employer_name=?, designation=?, dti_ratio=?, result=?, max_eligible_amount=?, reasons=? WHERE application_id=?`,
+        [evalResult.annualIncome, amountNum, scoreNum, debtsNum, employerName?.trim() || null, designation?.trim() || null,
+          evalResult.dtiRatio, evalResult.result, evalResult.maxEligibleAmount, reasonsJson, appId]
+      );
     } else {
-      await db.prepare(
+      await pool.execute(
         `INSERT INTO eligibility_details (application_id, annual_income, requested_amount, credit_score, existing_debts,
          employer_name, designation, dti_ratio, result, max_eligible_amount, reasons)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(appId, evalResult.annualIncome, amountNum, scoreNum, debtsNum, employerName?.trim() || null, designation?.trim() || null,
-        evalResult.dtiRatio, evalResult.result, evalResult.maxEligibleAmount, reasonsJson);
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [appId, evalResult.annualIncome, amountNum, scoreNum, debtsNum, employerName?.trim() || null, designation?.trim() || null,
+          evalResult.dtiRatio, evalResult.result, evalResult.maxEligibleAmount, reasonsJson]
+      );
     }
 
     if (evalResult.result !== 'Not Eligible') await touchApp(appId, 'emi');
@@ -264,22 +287,24 @@ router.post('/emi/select', requireApp, async (req, res, next) => {
     const t = computeFullLoanTerms({ loanAmount: amt, tenureMonths: ten, annualInterestRate: rate });
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM emi_selections WHERE application_id = ?').get(appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM emi_selections WHERE application_id = ?', [appId]);
     const vals = [t.loanAmount, t.tenureMonths, t.annualInterestRate, t.processingFee, t.gstOnFee, t.otherCharges,
       t.finalPrincipal, t.emi, t.totalInterest, t.totalRepayment, t.totalCharges, t.netDisbursement, t.irr];
 
-    if (existing) {
-      await db.prepare(
+    if (existingRows.length > 0) {
+      await pool.execute(
         `UPDATE emi_selections SET loan_amount=?, tenure_months=?, annual_interest_rate=?, processing_fee=?, gst_on_fee=?,
          other_charges=?, final_principal=?, emi=?, total_interest=?, total_repayment=?, total_charges=?, net_disbursement=?, irr=?
-         WHERE application_id=?`
-      ).run(...vals, appId);
+         WHERE application_id=?`,
+        [...vals, appId]
+      );
     } else {
-      await db.prepare(
+      await pool.execute(
         `INSERT INTO emi_selections (application_id, loan_amount, tenure_months, annual_interest_rate, processing_fee, gst_on_fee,
          other_charges, final_principal, emi, total_interest, total_repayment, total_charges, net_disbursement, irr)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(appId, ...vals);
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [appId, ...vals]
+      );
     }
 
     await touchApp(appId, 'bank');
@@ -321,13 +346,17 @@ router.post('/bank-account', requireApp, async (req, res, next) => {
     }
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM bank_accounts WHERE application_id = ?').get(appId);
-    if (existing) {
-      await db.prepare('UPDATE bank_accounts SET account_holder_name=?, account_number=?, ifsc_code=?, bank_name=? WHERE application_id=?')
-        .run(cleanHolder, cleanAcc, cleanIfsc, cleanBank, appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM bank_accounts WHERE application_id = ?', [appId]);
+    if (existingRows.length > 0) {
+      await pool.execute(
+        'UPDATE bank_accounts SET account_holder_name=?, account_number=?, ifsc_code=?, bank_name=? WHERE application_id=?',
+        [cleanHolder, cleanAcc, cleanIfsc, cleanBank, appId]
+      );
     } else {
-      await db.prepare('INSERT INTO bank_accounts (application_id, account_holder_name, account_number, ifsc_code, bank_name) VALUES (?, ?, ?, ?, ?)')
-        .run(appId, cleanHolder, cleanAcc, cleanIfsc, cleanBank);
+      await pool.execute(
+        'INSERT INTO bank_accounts (application_id, account_holder_name, account_number, ifsc_code, bank_name) VALUES (?, ?, ?, ?, ?)',
+        [appId, cleanHolder, cleanAcc, cleanIfsc, cleanBank]
+      );
     }
     await touchApp(appId, 'declaration');
     res.json({ message: 'Bank account saved successfully.' });
@@ -341,11 +370,11 @@ router.post('/declaration', requireApp, async (req, res, next) => {
     if (!accepted) return res.status(400).json({ error: 'You must review and accept the declaration to continue.' });
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM declarations WHERE application_id = ?').get(appId);
-    if (existing) {
-      await db.prepare("UPDATE declarations SET accepted=1, accepted_at=NOW() WHERE application_id=?").run(appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM declarations WHERE application_id = ?', [appId]);
+    if (existingRows.length > 0) {
+      await pool.execute('UPDATE declarations SET accepted=1, accepted_at=NOW() WHERE application_id=?', [appId]);
     } else {
-      await db.prepare("INSERT INTO declarations (application_id, accepted, accepted_at) VALUES (?, 1, NOW())").run(appId);
+      await pool.execute('INSERT INTO declarations (application_id, accepted, accepted_at) VALUES (?, 1, NOW())', [appId]);
     }
     await touchApp(appId, 'selfie');
     res.json({ message: 'Declaration accepted.' });
@@ -358,15 +387,17 @@ router.post('/selfie', requireApp, upload.single('selfie'), async (req, res, nex
     if (!req.file) return res.status(400).json({ error: 'A selfie or live photo image is required.' });
 
     const appId = req.application.id;
-    const existing = await db.prepare('SELECT application_id FROM selfies WHERE application_id = ?').get(appId);
-    if (existing) {
-      await db.prepare("UPDATE selfies SET file_path=?, submitted_at=NOW(), review_status='pending', review_reason=NULL WHERE application_id=?")
-        .run(req.file.filename, appId);
+    const [existingRows] = await pool.execute('SELECT application_id FROM selfies WHERE application_id = ?', [appId]);
+    if (existingRows.length > 0) {
+      await pool.execute(
+        "UPDATE selfies SET file_path=?, submitted_at=NOW(), review_status='pending', review_reason=NULL WHERE application_id=?",
+        [req.file.filename, appId]
+      );
     } else {
-      await db.prepare("INSERT INTO selfies (application_id, file_path) VALUES (?, ?)").run(appId, req.file.filename);
+      await pool.execute('INSERT INTO selfies (application_id, file_path) VALUES (?, ?)', [appId, req.file.filename]);
     }
 
-    await db.prepare("UPDATE applications SET stage='review', status='waiting_review', updated_at=NOW() WHERE id=?").run(appId);
+    await pool.execute("UPDATE applications SET stage='review', status='waiting_review', updated_at=NOW() WHERE id=?", [appId]);
     res.json({ message: 'Selfie submitted. Your application is now waiting for admin review.' });
   } catch (e) { next(e); }
 });

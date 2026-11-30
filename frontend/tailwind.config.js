@@ -4,16 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: '#F3F5F7',
-        paperDim: '#E9ECF0',
-        ink: '#101B33',
-        navy: '#1B2A4A',
-        navyDeep: '#0D1730',
-        gold: '#C89B3C',
-        goldSoft: '#E4C77A',
-        teal: '#2F6F62',
-        coral: '#C1483D',
-        line: '#D7DCE3',
+        paper: '#F8FAFC',
+        paperDim: '#F1F5F9',
+        ink: '#0F172A',
+        navy: '#1E293B',
+        navyDeep: '#0F172A',
+        brand: '#2563EB',
+        brandDark: '#1D4ED8',
+        brandLight: '#EFF6FF',
+        line: '#E2E8F0',
       },
       fontFamily: {
         display: ['"Space Grotesk"', 'sans-serif'],

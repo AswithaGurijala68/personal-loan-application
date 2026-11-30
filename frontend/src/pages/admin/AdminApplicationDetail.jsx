@@ -19,6 +19,7 @@ export default function AdminApplicationDetail() {
   if (loading) return <div className="max-w-7xl mx-auto px-6 py-20 text-center text-slate-400">Loading application…</div>;
   if (!data) return null;
   const { application, kyc, eligibility, emi, bank, declaration, selfie } = data;
+  const name = kyc?.full_name || application.email || application.phone || 'Applicant';
   const authToken = localStorage.getItem('ezfinanz_token');
   const selfieImageUrl = selfie ? `${api.defaults.baseURL}/admin/applications/${id}/selfie-image${authToken ? `?token=${encodeURIComponent(authToken)}` : ''}` : '';
 
@@ -27,7 +28,7 @@ export default function AdminApplicationDetail() {
       <Link to="/admin" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-950 mb-5">← Back to applications</Link>
       <div className="rounded-2xl bg-slate-950 text-white p-6 sm:p-8 mb-7 shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div><p className="text-[10px] uppercase tracking-[0.18em] text-amber-400 font-bold mb-2">Application review</p><h1 className="text-3xl font-bold">{name}</h1><p className="text-sm text-white/50 mt-1">{application.email} {application.phone && `· ${application.phone}`}</p></div>
+          <div><p className="text-[10px] uppercase tracking-[0.18em] text-blue-400 font-bold mb-2">Application review</p><h1 className="text-3xl font-bold">{name}</h1><p className="text-sm text-white/50 mt-1">{application.email} {application.phone && `· ${application.phone}`}</p></div>
           <div className="flex items-center gap-5"><div className="text-right hidden sm:block"><p className="text-[10px] uppercase tracking-wider text-white/30">Application ID</p><p className="font-mono text-xs text-white/60">EZF-{application.id}</p></div><StageBadge status={application.status} /></div>
         </div>
       </div>
@@ -45,7 +46,7 @@ export default function AdminApplicationDetail() {
         </div>
 
         <div className="lg:sticky lg:top-[96px] space-y-5">
-          <Card className="p-5 sm:p-6"><div className="flex items-center justify-between mb-4"><div><p className="text-[10px] uppercase tracking-wider text-amber-600 font-bold">Final verification</p><h2 className="text-xl font-bold mt-1">Selfie review</h2></div>{selfie && <StampBadge status={selfie.review_status}/>}</div>
+          <Card className="p-5 sm:p-6"><div className="flex items-center justify-between mb-4"><div><p className="text-[10px] uppercase tracking-wider text-blue-700 font-bold">Final verification</p><h2 className="text-xl font-bold mt-1">Selfie review</h2></div>{selfie && <StampBadge status={selfie.review_status}/>}</div>
             {selfie ? <><div className="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 aspect-square mb-4"><img src={selfieImageUrl} alt="Applicant selfie" className="w-full h-full object-cover"/></div><p className="text-xs text-slate-400 mb-4">Submitted {new Date(selfie.submitted_at).toLocaleString()}</p>
               {selfie.review_reason && <Alert type="info">Review note: {selfie.review_reason}</Alert>}
               {selfie.review_status === 'pending' && <div className="grid grid-cols-2 gap-2"><Button variant="gold" onClick={approve} disabled={actionLoading}>Approve photo</Button><Button variant="danger" onClick={() => setShowReject(!showReject)} disabled={actionLoading}>Reject</Button></div>}
@@ -60,9 +61,9 @@ export default function AdminApplicationDetail() {
   );
 }
 
-function Section({ number, title, subtitle, children }) { return <Card className="p-5 sm:p-6"><div className="flex items-start gap-4 mb-5"><span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center text-xs font-bold">{number}</span><div><h2 className="font-bold text-slate-950">{title}</h2><p className="text-xs text-slate-400 mt-0.5">{subtitle}</p></div></div>{children}</Card>; }
+function Section({ number, title, subtitle, children }) { return <Card className="p-5 sm:p-6"><div className="flex items-start gap-4 mb-5"><span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">{number}</span><div><h2 className="font-bold text-slate-950">{title}</h2><p className="text-xs text-slate-400 mt-0.5">{subtitle}</p></div></div>{children}</Card>; }
 function Row({ label, value, wide, strong }) { return <div className={`${wide ? 'sm:col-span-2' : ''} flex justify-between gap-5 border-b border-slate-100 pb-3`}><span className="text-sm text-slate-400">{label}</span><span className={`text-sm text-right ${strong ? 'font-bold text-slate-950' : 'font-semibold text-slate-700'}`}>{value}</span></div>; }
 function Mini({ label, value, good }) { return <div className={`rounded-xl border p-4 ${good ? 'bg-emerald-50/70 border-emerald-100' : 'bg-slate-50 border-slate-100'}`}><p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p><p className={`text-sm font-bold mt-1 ${good ? 'text-emerald-700' : 'text-slate-700'}`}>{good ? '✓ ' : ''}{value}</p></div>; }
 function Checklist({ label, done }) { return <div className="flex items-center justify-between py-2.5 border-b border-slate-100 last:border-0"><span className="text-sm text-slate-600">{label}</span><span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-300'}`}>{done ? '✓' : '•'}</span></div>; }
 function Empty() { return <p className="text-sm text-slate-400 italic">Not completed yet</p>; }
-function StampBadge({ status }) { const map = { pending: ['PENDING','border-amber-500 text-amber-600'], approved: ['APPROVED','border-emerald-500 text-emerald-600'], rejected: ['REJECTED','border-rose-500 text-rose-600'] }; const s = map[status] || map.pending; return <span className={`stamp inline-block border-2 rounded px-2 py-0.5 font-mono text-[10px] font-black tracking-widest ${s[1]}`}>{s[0]}</span>; }
+function StampBadge({ status }) { const map = { pending: ['PENDING REVIEW','border-amber-300 bg-amber-50 text-amber-800'], approved: ['APPROVED','border-emerald-300 bg-emerald-50 text-emerald-800'], rejected: ['REJECTED','border-rose-300 bg-rose-50 text-rose-800'] }; const s = map[status] || map.pending; return <span className={`inline-flex items-center border rounded-md px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider ${s[1]}`}>{s[0]}</span>; }

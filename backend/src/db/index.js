@@ -19,34 +19,6 @@ export const pool = process.env.DATABASE_URL
       connectionLimit: 10,
     });
 
-/**
- * Tiny sqlite-style compatibility layer over `mysql2`.
- *
- * The route files were originally written against better-sqlite3's
- * synchronous `db.prepare(sql).get/all/run(...params)` API. mysql2
- * conveniently uses the same `?` placeholder style as SQLite, so the
- * queries themselves are unchanged — only the calls now need `await`,
- * and this shim provides the same three methods, async.
- */
-export const db = {
-  prepare(sql) {
-    return {
-      async get(...params) {
-        const [rows] = await pool.query(sql, params);
-        return rows[0];
-      },
-      async all(...params) {
-        const [rows] = await pool.query(sql, params);
-        return rows;
-      },
-      async run(...params) {
-        const [result] = await pool.query(sql, params);
-        return { changes: result.affectedRows, insertId: result.insertId };
-      },
-    };
-  },
-};
-
 // --- Schema ---
 // Run as separate statements (rather than one multi-statement query) so the
 // shared pool never needs `multipleStatements: true`, which is best left off
@@ -164,4 +136,4 @@ export async function initDb() {
   }
 }
 
-export default db;
+export default pool;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { apiErrorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -8,11 +8,26 @@ export default function Login() {
   const [tab, setTab] = useState('email');
   const [mode, setMode] = useState('login');
   const navigate = useNavigate();
-  const { loginWithToken } = useAuth();
+  const { user, loginWithToken } = useAuth();
 
-  function handleSuccess(token, user) {
-    loginWithToken(token, user);
-    navigate('/');
+  useEffect(() => {
+    if (user) {
+      if (user.role === 'admin') {
+        navigate('/admin', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
+    }
+  }, [user, navigate]);
+
+  function handleSuccess(token, loggedInUser) {
+    loginWithToken(token, loggedInUser);
+
+    if (loggedInUser?.role === 'admin') {
+      navigate('/admin');
+    } else {
+      navigate('/');
+    }
   }
 
   return (
@@ -22,7 +37,6 @@ export default function Login() {
 
       <div className="relative w-full max-w-6xl min-h-[680px] grid lg:grid-cols-[1.05fr_.95fr] bg-white rounded-[28px] overflow-hidden shadow-2xl">
 
-        {/* LEFT SIDE */}
         <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3 mb-14">
@@ -86,7 +100,6 @@ export default function Login() {
           </p>
         </section>
 
-        {/* RIGHT SIDE */}
         <section className="p-6 sm:p-10 lg:p-14 flex flex-col justify-center">
           <div className="max-w-md w-full mx-auto">
 
@@ -108,7 +121,6 @@ export default function Login() {
               </p>
             </div>
 
-            {/* LOGIN METHOD TABS */}
             <div className="flex gap-1 mb-7 bg-slate-100 rounded-xl p-1">
               {['email', 'phone', 'oauth'].map((t) => (
                 <button
@@ -130,7 +142,6 @@ export default function Login() {
               ))}
             </div>
 
-            {/* EMAIL LOGIN / SIGNUP */}
             {tab === 'email' && (
               <EmailForm
                 mode={mode}
@@ -139,12 +150,10 @@ export default function Login() {
               />
             )}
 
-            {/* PHONE LOGIN */}
             {tab === 'phone' && (
               <PhoneForm onSuccess={handleSuccess} />
             )}
 
-            {/* GOOGLE LOGIN */}
             {tab === 'oauth' && (
               <OAuthForm onSuccess={handleSuccess} />
             )}
@@ -183,16 +192,12 @@ function EmailForm({ mode, setMode, onSuccess }) {
     const password = form.password;
     const phone = form.phone.replace(/\D/g, '');
 
-    /* EMAIL */
     if (!email) {
       newErrors.email = 'Email address is required.';
-    } else if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Please enter a valid email address.';
     }
 
-    /* PASSWORD */
     if (!password) {
       newErrors.password = 'Password is required.';
     } else if (
@@ -214,11 +219,9 @@ function EmailForm({ mode, setMode, onSuccess }) {
         'Use at least 8 characters with uppercase, lowercase and a number.';
     }
 
-    /* PHONE - ONLY SIGNUP */
     if (mode === 'signup') {
       if (!phone) {
-        newErrors.phone =
-          'Phone number is required.';
+        newErrors.phone = 'Phone number is required.';
       } else if (!/^[6-9]\d{9}$/.test(phone)) {
         newErrors.phone =
           'Enter a valid 10-digit Indian mobile number.';
@@ -289,14 +292,12 @@ function EmailForm({ mode, setMode, onSuccess }) {
   return (
     <form onSubmit={submit} noValidate>
 
-      {/* SERVER ERROR */}
       {serverError && (
         <Alert>
           {serverError}
         </Alert>
       )}
 
-      {/* EMAIL */}
       <Field label="Email address">
         <input
           type="email"
@@ -307,10 +308,7 @@ function EmailForm({ mode, setMode, onSuccess }) {
           }`}
           value={form.email}
           onChange={(e) =>
-            handleChange(
-              'email',
-              e.target.value
-            )
+            handleChange('email', e.target.value)
           }
           placeholder="you@example.com"
           autoComplete="email"
@@ -323,7 +321,6 @@ function EmailForm({ mode, setMode, onSuccess }) {
         )}
       </Field>
 
-      {/* PHONE - SIGNUP ONLY */}
       {mode === 'signup' && (
         <Field
           label="Phone number"
@@ -344,10 +341,7 @@ function EmailForm({ mode, setMode, onSuccess }) {
                 .replace(/\D/g, '')
                 .slice(0, 10);
 
-              handleChange(
-                'phone',
-                value
-              );
+              handleChange('phone', value);
             }}
             placeholder="9876543210"
             autoComplete="tel"
@@ -361,7 +355,6 @@ function EmailForm({ mode, setMode, onSuccess }) {
         </Field>
       )}
 
-      {/* PASSWORD */}
       <Field label="Password">
         <input
           type="password"
@@ -372,10 +365,7 @@ function EmailForm({ mode, setMode, onSuccess }) {
           }`}
           value={form.password}
           onChange={(e) =>
-            handleChange(
-              'password',
-              e.target.value
-            )
+            handleChange('password', e.target.value)
           }
           placeholder="Enter your password"
           autoComplete={
@@ -391,16 +381,14 @@ function EmailForm({ mode, setMode, onSuccess }) {
           </p>
         )}
 
-        {mode === 'signup' &&
-          !errors.password && (
-            <p className="text-[11px] text-slate-400 mt-1.5">
-              Minimum 8 characters with uppercase,
-              lowercase and a number.
-            </p>
-          )}
+        {mode === 'signup' && !errors.password && (
+          <p className="text-[11px] text-slate-400 mt-1.5">
+            Minimum 8 characters with uppercase,
+            lowercase and a number.
+          </p>
+        )}
       </Field>
 
-      {/* SUBMIT */}
       <Button
         type="submit"
         variant="gold"
@@ -414,7 +402,6 @@ function EmailForm({ mode, setMode, onSuccess }) {
             : 'Log in'}
       </Button>
 
-      {/* SWITCH LOGIN / SIGNUP */}
       <p className="text-sm text-center mt-4 text-ink/60">
         {mode === 'signup'
           ? 'Already have an account?'
@@ -445,17 +432,19 @@ function EmailForm({ mode, setMode, onSuccess }) {
 
 
 /* =========================================================
-   PHONE LOGIN
+   PHONE LOGIN / SIGNUP
 ========================================================= */
 
 function PhoneForm({ onSuccess }) {
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [devOtp, setDevOtp] = useState('');
   const [stage, setStage] = useState('enter');
 
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function sendOtp(e) {
@@ -463,15 +452,12 @@ function PhoneForm({ onSuccess }) {
 
     setError('');
     setFieldError('');
+    setEmailError('');
 
-    const cleanPhone = phone
-      .replace(/\D/g, '');
+    const cleanPhone = phone.replace(/\D/g, '');
 
-    /* PHONE VALIDATION */
     if (!cleanPhone) {
-      setFieldError(
-        'Phone number is required.'
-      );
+      setFieldError('Phone number is required.');
       return;
     }
 
@@ -507,11 +493,29 @@ function PhoneForm({ onSuccess }) {
 
     setError('');
     setFieldError('');
+    setEmailError('');
 
-    /* OTP VALIDATION */
     if (!/^\d{6}$/.test(code)) {
       setFieldError(
         'Please enter the 6-digit OTP.'
+      );
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      setEmailError(
+        'Email address is required.'
+      );
+      return;
+    }
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
+      setEmailError(
+        'Please enter a valid email address.'
       );
       return;
     }
@@ -524,6 +528,7 @@ function PhoneForm({ onSuccess }) {
         {
           phone,
           code,
+          email: cleanEmail,
         }
       );
 
@@ -643,6 +648,35 @@ function PhoneForm({ onSuccess }) {
         )}
       </Field>
 
+      {/* NEW: EMAIL FOR PHONE-ONLY SIGNUP */}
+      <Field
+        label="Email address"
+        hint="We'll verify this email in the next application step"
+      >
+        <input
+          type="email"
+          className={`${inputClass} ${
+            emailError
+              ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+              : ''
+          }`}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setEmailError('');
+            setError('');
+          }}
+          placeholder="you@example.com"
+          autoComplete="email"
+        />
+
+        {emailError && (
+          <p className="text-xs text-red-500 mt-1.5">
+            {emailError}
+          </p>
+        )}
+      </Field>
+
       <Button
         type="submit"
         variant="gold"
@@ -660,8 +694,10 @@ function PhoneForm({ onSuccess }) {
           setStage('enter');
           setCode('');
           setDevOtp('');
+          setEmail('');
           setError('');
           setFieldError('');
+          setEmailError('');
         }}
         className="w-full text-sm text-slate-500 hover:text-slate-900 mt-4"
       >
@@ -738,41 +774,14 @@ function OAuthForm({ onSuccess }) {
         data.user
       );
     } catch (err) {
-      setServerError(
-        apiErrorMessage(err)
-      );
+      setServerError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }
 
-  function updateName(value) {
-    setName(value);
-
-    setErrors((prev) => ({
-      ...prev,
-      name: '',
-    }));
-
-    setServerError('');
-  }
-
-  function updateEmail(value) {
-    setEmail(value);
-
-    setErrors((prev) => ({
-      ...prev,
-      email: '',
-    }));
-
-    setServerError('');
-  }
-
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-    >
+    <form onSubmit={submit} noValidate>
 
       {serverError && (
         <Alert>
@@ -781,24 +790,27 @@ function OAuthForm({ onSuccess }) {
       )}
 
       <Alert type="info">
-        This simulates a Google OAuth consent screen
-        (no real Google account required for this
-        assignment).
+        This is a simulated Google OAuth flow for the
+        technical challenge.
       </Alert>
 
-      {/* NAME */}
       <Field label="Google account name">
         <input
+          type="text"
           className={`${inputClass} ${
             errors.name
               ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
               : ''
           }`}
           value={name}
-          onChange={(e) =>
-            updateName(e.target.value)
-          }
-          placeholder="Aswitha G"
+          onChange={(e) => {
+            setName(e.target.value);
+            setErrors((prev) => ({
+              ...prev,
+              name: '',
+            }));
+          }}
+          placeholder="Your name"
           autoComplete="name"
         />
 
@@ -809,7 +821,6 @@ function OAuthForm({ onSuccess }) {
         )}
       </Field>
 
-      {/* EMAIL */}
       <Field label="Google email">
         <input
           type="email"
@@ -819,10 +830,14 @@ function OAuthForm({ onSuccess }) {
               : ''
           }`}
           value={email}
-          onChange={(e) =>
-            updateEmail(e.target.value)
-          }
-          placeholder="you@gmail.com"
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setErrors((prev) => ({
+              ...prev,
+              email: '',
+            }));
+          }}
+          placeholder="you@example.com"
           autoComplete="email"
         />
 
@@ -835,51 +850,14 @@ function OAuthForm({ onSuccess }) {
 
       <Button
         type="submit"
-        variant="outline"
-        className="w-full mt-2 gap-3"
+        variant="gold"
+        className="w-full mt-2"
         disabled={loading}
       >
-        <GoogleIcon />
-
         {loading
           ? 'Connecting…'
           : 'Continue with Google'}
       </Button>
     </form>
-  );
-}
-
-
-/* =========================================================
-   GOOGLE ICON
-========================================================= */
-
-function GoogleIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 48 48"
-    >
-      <path
-        fill="#FFC107"
-        d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C33.8 5.1 29.2 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.3-.1-2.7-.4-3.5z"
-      />
-
-      <path
-        fill="#FF3D00"
-        d="m6.3 14.7 6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l6-6C33.8 5.1 29.2 3 24 3 16.3 3 9.6 7.3 6.3 14.7z"
-      />
-
-      <path
-        fill="#4CAF50"
-        d="M24 45c5.1 0 9.7-1.9 13-5.1l-6-5.1c-2 1.4-4.6 2.2-7 2.2-5.2 0-9.6-3.3-11.3-8l-6.6 5C9.5 40.6 16.2 45 24 45z"
-      />
-
-      <path
-        fill="#1976D2"
-        d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6 5.1C40.7 36 44 30.6 44 24c0-1.3-.1-2.7-.4-3.5z"
-      />
-    </svg>
   );
 }
