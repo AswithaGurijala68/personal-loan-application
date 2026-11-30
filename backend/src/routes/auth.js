@@ -155,7 +155,11 @@ router.post('/phone/verify', async (req, res, next) => {
     }
 
     // Find the user using phone number
-    const [userRows] = await pool.execute('SELECT * FROM users WHERE phone = ?', [cleanPhone]);
+    // Find the user using phone number
+    const [userRows] = await pool.execute(
+      'SELECT * FROM users WHERE phone = ?',
+      [cleanPhone]
+    );
     const user = userRows[0];
 
     if (!user) {
@@ -179,13 +183,14 @@ router.post('/phone/verify', async (req, res, next) => {
     // Find latest unused phone OTP
     const [otpRows] = await pool.execute(
       `SELECT * FROM otps
-       WHERE user_id = ?
-       AND channel = ?
-       AND consumed = 0
-       ORDER BY created_at DESC
-       LIMIT 1`,
+   WHERE user_id = ?
+   AND channel = ?
+   AND consumed = 0
+   ORDER BY created_at DESC
+   LIMIT 1`,
       [user.id, 'phone']
     );
+
     const otp = otpRows[0];
 
     // Validate OTP
@@ -203,7 +208,10 @@ router.post('/phone/verify', async (req, res, next) => {
     }
 
     // Mark OTP as consumed
-    await pool.execute('UPDATE otps SET consumed = 1 WHERE id = ?', [otp.id]);
+    await pool.execute(
+      'UPDATE otps SET consumed = 1 WHERE id = ?',
+      [otp.id]
+    );
 
     /*
      * Phone is now verified.
@@ -212,17 +220,22 @@ router.post('/phone/verify', async (req, res, next) => {
      * as verified. The user must verify the email
      * separately in the Email & Phone Verification step.
      */
+
     await pool.execute(
       `UPDATE users
-       SET phone_verified = 1,
-           email = ?,
-           email_verified = 0
-       WHERE id = ?`,
+   SET phone_verified = 1,
+       email = ?,
+       email_verified = 0
+   WHERE id = ?`,
       [cleanEmail, user.id]
     );
 
     // Get updated user
-    const [updatedRows] = await pool.execute('SELECT * FROM users WHERE id = ?', [user.id]);
+    const [updatedRows] = await pool.execute(
+      'SELECT * FROM users WHERE id = ?',
+      [user.id]
+    );
+
     const updated = updatedRows[0];
 
     // Create JWT token
